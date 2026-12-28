@@ -180,7 +180,9 @@ elsewhere. The player turns to landscape and hides the system bars.
 - **Plain HTTP is allowed**, because self-hosted addons rarely have certificates. TMDB and Tenrai stay HTTPS-only.
 - **`targetSdk` is 36**, because targeting 37 needs a runtime permission to reach addons on the home network.
 - **Streams are grouped by audio language.** The picker shows English, Japanese and Korean streams first,
-  then streams with no language tag, then other languages. Addons have no standard language field, so
+  then streams with no language tag, then streams with several languages, then other languages. A stream only
+  counts as English if it mentions no other language, so dual-audio releases such as "Hindi + English" sit
+  under "Several languages". Addons have no standard language field, so
   Lantern reads tags in the stream's name ("ITA", "Hindi", "🇫🇷", "Dual Audio"). In files with several audio
   tracks, the player starts on English for films and series, and Japanese for anime. The rules are in
   `domain/AudioLanguage.kt`.
