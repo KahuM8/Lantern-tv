@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,6 +41,7 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.lantern.tv.data.addon.AddonOutcome
+import app.lantern.tv.domain.AudioLanguage
 import app.lantern.tv.domain.StreamSource
 import app.lantern.tv.ui.components.FocusTile
 import app.lantern.tv.ui.components.Message
@@ -73,6 +74,10 @@ private fun PickerPanel(state: PickerState, onDismiss: () -> Unit, onPick: (Stre
     val found = state.outcomes.filterIsInstance<AddonOutcome.Found>()
     val failed = state.outcomes.filterIsInstance<AddonOutcome.Failed>()
     val streams = found.flatMap { outcome -> outcome.streams.mapIndexed { i, s -> "${outcome.order}#$i" to s } }
+    // English, Japanese and Korean first, then untagged, then everything else. Within a section the
+    // addons' own order and quality sorting are kept, because groupBy preserves order.
+    val sections = streams.groupBy { (_, stream) -> stream.audio }.toSortedMap(compareBy { it.ordinal })
+    val firstKey = sections.values.firstOrNull()?.firstOrNull()?.first
 
     // Whichever is on screen first takes focus: the close button, then the first stream to arrive.
     val listFocus = remember { FocusRequester() }
@@ -114,12 +119,18 @@ private fun PickerPanel(state: PickerState, onDismiss: () -> Unit, onPick: (Stre
                 contentPadding = PaddingValues(6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                itemsIndexed(streams, key = { _, (key, _) -> key }) { index, (_, stream) ->
-                    StreamRow(
-                        stream,
-                        onClick = { onPick(stream) },
-                        modifier = if (index == 0) Modifier.focusRequester(listFocus) else Modifier,
-                    )
+                sections.forEach { (group, entries) ->
+                    // A heading is only worth showing once there's more than one section.
+                    if (sections.size > 1) {
+                        item(key = "heading-${group.name}") { SectionHeading(group, entries.size) }
+                    }
+                    items(entries, key = { (key, _) -> key }) { (key, stream) ->
+                        StreamRow(
+                            stream,
+                            onClick = { onPick(stream) },
+                            modifier = if (key == firstKey) Modifier.focusRequester(listFocus) else Modifier,
+                        )
+                    }
                 }
             }
         } else if (!state.searching) {
@@ -140,14 +151,9 @@ private fun PickerPanel(state: PickerState, onDismiss: () -> Unit, onPick: (Stre
             )
         }
         val unsupported = found.sumOf { it.unsupported }
-        val otherLanguage = found.sumOf { it.otherLanguage }
-        val hiddenNotes = listOfNotNull(
-            "$unsupported hidden because they aren't direct HTTP links.".takeIf { unsupported > 0 },
-            "$otherLanguage hidden because they're in another language.".takeIf { otherLanguage > 0 },
-        )
-        if (hiddenNotes.isNotEmpty()) {
+        if (unsupported > 0) {
             Text(
-                hiddenNotes.joinToString("\n"),
+                "$unsupported hidden because they aren't direct HTTP links.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextMuted,
             )
@@ -158,6 +164,16 @@ private fun PickerPanel(state: PickerState, onDismiss: () -> Unit, onPick: (Stre
             modifier = Modifier.focusRequester(closeFocus).onFocusChanged { closeFocused = it.isFocused },
         )
     }
+}
+
+@Composable
+private fun SectionHeading(group: AudioLanguage.Group, count: Int) {
+    Text(
+        "${group.label}  ·  $count",
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = if (group == AudioLanguage.Group.OTHER) Palette.TextMuted else Palette.Accent,
+    )
 }
 
 @Composable
