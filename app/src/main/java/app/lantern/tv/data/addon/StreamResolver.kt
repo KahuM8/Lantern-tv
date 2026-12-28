@@ -73,7 +73,8 @@ class StreamResolver(
         return try {
             val parsed = withTimeoutOrNull(timeoutMs) { client.fetchStreams(addon, type, id) }
                 ?: return AddonOutcome.Failed(order, name, "The addon took too long to respond.")
-            val tagged = parsed.streams.map { it.copy(audio = AudioLanguage.group(it, request.title)) }
+            val isAnime = "anime" in request.types
+            val tagged = parsed.streams.map { it.copy(audio = AudioLanguage.group(it, request.title, isAnime)) }
             // sortedBy is stable, so the addon's own ordering survives within each quality.
             AddonOutcome.Found(order, name, tagged.sortedByDescending { it.quality.rank }, parsed.unsupported)
         } catch (e: CancellationException) {

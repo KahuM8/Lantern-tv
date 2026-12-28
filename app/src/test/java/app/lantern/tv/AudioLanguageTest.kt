@@ -11,13 +11,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AudioLanguageTest {
-    private fun group(title: String, detail: String? = null, name: String? = null) =
-        AudioLanguage.group(StreamSource(provider = "A", title = title, detail = detail, url = "https://x/v.mp4"), name)
+    private fun group(title: String, detail: String? = null, name: String? = null, anime: Boolean = false) =
+        AudioLanguage.group(
+            StreamSource(provider = "A", title = title, detail = detail, url = "https://x/v.mp4"), name, anime,
+        )
 
     @Test
     fun `sections are ordered English, Japanese, Korean, unlabelled, other`() {
         assertEquals(
-            listOf(Group.ENGLISH, Group.JAPANESE, Group.KOREAN, Group.UNLABELLED, Group.OTHER),
+            listOf(Group.ENGLISH, Group.JAPANESE, Group.KOREAN, Group.UNLABELLED, Group.MIXED, Group.OTHER),
             Group.entries.sortedBy { it.ordinal },
         )
     }
@@ -34,9 +36,28 @@ class AudioLanguageTest {
     }
 
     @Test
-    fun `a stream with English alongside another language counts as English`() {
-        assertEquals(Group.ENGLISH, group("1080p ITA ENG"))
-        assertEquals(Group.ENGLISH, group("Dual Audio 1080p"))
+    fun `Hindi never reaches the English section`() {
+        listOf(
+            "1080p Hindi English",
+            "Movie (2024) [Hindi + English] 1080p",
+            "1080p HIN-ENG DD5.1",
+            "Dual Audio 1080p",
+            "1080p [Multi Audio] ENG",
+            "MULTI 1080p",
+        ).forEach { assertEquals(it, Group.MIXED, group(it)) }
+        assertEquals(Group.MIXED, group("1080p English", "🇮🇳 🇬🇧"))
+        assertEquals(Group.OTHER, group("720p Hindi"))
+    }
+
+    @Test
+    fun `English with any other language is mixed`() {
+        assertEquals(Group.MIXED, group("1080p ITA ENG"))
+    }
+
+    @Test
+    fun `anime dual audio still counts as English`() {
+        assertEquals(Group.ENGLISH, group("Dual Audio 1080p", anime = true))
+        assertEquals(Group.MIXED, group("Dual Audio Hindi 1080p", anime = true))
     }
 
     @Test
@@ -63,7 +84,10 @@ class AudioLanguageTest {
 
     @Test
     fun `detection reports every language it sees`() {
-        assertEquals(setOf(ENGLISH, JAPANESE, KOREAN, OTHER), AudioLanguage.detect("Multi: English Japanese Korean Spanish"))
+        assertEquals(
+            setOf(ENGLISH, JAPANESE, KOREAN, OTHER, AudioLanguage.Language.MULTI),
+            AudioLanguage.detect("Multi: English Japanese Korean Spanish"),
+        )
     }
 
     @Test

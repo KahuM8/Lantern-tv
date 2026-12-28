@@ -7,7 +7,8 @@ package app.lantern.tv.domain
  */
 object AudioLanguage {
 
-    enum class Language { ENGLISH, JAPANESE, KOREAN, OTHER }
+    /** [MULTI] means "several audio tracks", from tags like "Multi" or "Dual Audio" that don't say which. */
+    enum class Language { ENGLISH, JAPANESE, KOREAN, OTHER, MULTI }
 
     /** Sections of the stream picker, in the order they're shown. */
     enum class Group(val label: String) {
@@ -15,21 +16,27 @@ object AudioLanguage {
         JAPANESE("Japanese"),
         KOREAN("Korean"),
         UNLABELLED("Language not listed"),
+        /** English alongside another language, or "Multi" files. Often Hindi dual-audio releases. */
+        MIXED("Several languages"),
         OTHER("Other languages"),
     }
 
     /**
-     * A stream goes in the first of English, Japanese and Korean that it mentions, so "ITA ENG" counts as
-     * English. [titleToIgnore] is the title's own name, so "The Italian Job" isn't read as Italian.
+     * The English, Japanese and Korean sections are strict: a stream that also mentions any other language,
+     * or says "Multi" or "Dual Audio", goes to [Group.MIXED] instead, so "Hindi + English" can never
+     * appear under English. For anime, "Dual Audio" means Japanese and English, which still count.
+     * [titleToIgnore] is the title's own name, so "The Italian Job" isn't read as Italian.
      */
-    fun group(stream: StreamSource, titleToIgnore: String? = null): Group {
-        val found = detect(stream.title, stream.detail, ignore = titleToIgnore)
+    fun group(stream: StreamSource, titleToIgnore: String? = null, isAnime: Boolean = false): Group {
+        val found = detect(stream.title, stream.detail, ignore = titleToIgnore, isAnime = isAnime)
+        val mixed = Language.OTHER in found || Language.MULTI in found
         return when {
+            found.isEmpty() -> Group.UNLABELLED
+            mixed && (Language.ENGLISH in found || Language.MULTI in found) -> Group.MIXED
+            mixed -> Group.OTHER
             Language.ENGLISH in found -> Group.ENGLISH
             Language.JAPANESE in found -> Group.JAPANESE
-            Language.KOREAN in found -> Group.KOREAN
-            found.isEmpty() -> Group.UNLABELLED
-            else -> Group.OTHER
+            else -> Group.KOREAN
         }
     }
 
@@ -39,7 +46,7 @@ object AudioLanguage {
      */
     fun preferredTracks(isAnime: Boolean): List<String> = if (isAnime) listOf("ja", "en") else listOf("en")
 
-    fun detect(vararg texts: String?, ignore: String? = null): Set<Language> {
+    fun detect(vararg texts: String?, ignore: String? = null, isAnime: Boolean = false): Set<Language> {
         var text = texts.filterNotNull().joinToString(" ").lowercase()
         if (!ignore.isNullOrBlank()) text = text.replace(ignore.lowercase(), " ")
         if (text.isBlank()) return emptySet()
@@ -63,10 +70,17 @@ object AudioLanguage {
         if (words.any { it in otherWords }) found += Language.OTHER
         // A bare "Dub" means an English dub, but "Hindi Dub" or "Korean Dub" doesn't.
         if (found.all { it == Language.ENGLISH } && words.any { it in dubWords }) found += Language.ENGLISH
-        // "Dual audio" anime releases are Japanese plus English almost without exception.
-        if ("dual" in words && "audio" in words) {
-            found += Language.ENGLISH
-            found += Language.JAPANESE
+        // "Dual audio" anime is Japanese plus English almost without exception. Elsewhere it usually means
+        // Hindi plus English, so it's treated as several unnamed languages.
+        val severalTracks = "multi" in words || "multiaudio" in words || "dual" in words && "audio" in words ||
+            "dualaudio" in words
+        if (severalTracks) {
+            if (isAnime && Language.OTHER !in found) {
+                found += Language.ENGLISH
+                found += Language.JAPANESE
+            } else {
+                found += Language.MULTI
+            }
         }
         return found
     }
@@ -76,8 +90,7 @@ object AudioLanguage {
     private val japaneseWords = setOf("japanese", "jpn", "jap", "jp")
     private val koreanWords = setOf("korean", "kor")
 
-    // Language names and the three-letter tags release groups use. "multi" is left out on purpose:
-    // those files usually include the original audio, and the player picks English from them.
+    // Language names and the three-letter tags release groups use. "Multi" is handled separately.
     private val otherWords = setOf(
         "french", "francais", "français", "fre", "fra", "vf", "vff", "vfq", "truefrench",
         "italian", "italiano", "ita",
@@ -88,7 +101,7 @@ object AudioLanguage {
         // Short tags that are also everyday words or names ("dan", "nor", "fin", "mal") are left out.
         "dutch", "dut", "nld", "swedish", "swe", "norwegian", "danish", "finnish",
         "greek", "gre", "turkish", "tur", "arabic", "ara", "hebrew", "heb", "persian", "farsi",
-        "hindi", "hin", "tamil", "tam", "telugu", "tel", "malayalam", "kannada", "bengali",
+        "hindi", "hin", "hind", "hindustani", "tamil", "tam", "telugu", "tel", "malayalam", "kannada", "bengali",
         "marathi", "punjabi", "urdu",
         "chinese", "chi", "mandarin", "cantonese", "thai", "tha", "vietnamese", "vie",
         "indonesian", "malay", "filipino", "tagalog",
