@@ -1,0 +1,8 @@
+# Copy to local.properties (which is git-ignored) and fill in what you need.
+
+# Android Studio writes this for you.
+# sdk.dir=/Users/you/Library/Android/sdk
+
+# Optional. Leave blank to run on the bundled open-film catalog.
+# Accepts either a TMDB v3 API key or a v4 read access token.
+TMDB_API_KEY=

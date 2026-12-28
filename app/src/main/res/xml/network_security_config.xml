@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Self-hosted addons on a home network rarely have TLS certificates, and their addresses aren't
+     known in advance, so plain HTTP has to be allowed generally. The metadata APIs, whose addresses
+     are known, stay HTTPS-only. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">themoviedb.org</domain>
+        <domain includeSubdomains="true">tmdb.org</domain>
+        <domain includeSubdomains="true">jikan.moe</domain>
+    </domain-config>
+</network-security-config>

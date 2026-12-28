@@ -1,0 +1,19 @@
+# Secrets
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Build output
+.gradle/
+.kotlin/
+build/
+captures/
+*.apk
+*.aab
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+__pycache__/
