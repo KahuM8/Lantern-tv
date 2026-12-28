@@ -40,7 +40,9 @@ app/src/main/java/app/lantern/tv/
 │   ├── demo/              Bundled fallback catalog
 │   ├── db/                Room: watch history and installed addons
 │   └── net/               HTTP client, rate limiter, in-memory cache
-├── player/                ExoPlayer, D-pad overlay, audio tracks, subtitles
+├── data/addon/MusicProtocol.kt   Music catalogs and sources from addons
+├── data/torrent/          Audio-only torrent engine and the data source that streams from it
+├── player/                ExoPlayer, D-pad overlay, audio tracks, subtitles; music queue and now-playing screen
 └── ui/                    Theme, shared components, browse, search, detail, settings
 tools/sample-addon/        A runnable addon for testing (Python standard library only)
 ```
@@ -101,6 +103,51 @@ python3 tools/sample-addon/server.py
 
 In Settings, add `http://<your computer's IP>:7000` (with the phone or TV on the same network), or `http://10.0.2.2:7000` from the emulator.
 
+## Live music
+
+The Music tab lists shows from any installed addon whose manifest includes the `music` type. Music addons
+are added in Settings like any other addon. Add two things to the manifest:
+
+```json
+{
+  "resources": ["catalog", "stream"],
+  "types": ["music"],
+  "catalogs": [{ "type": "music", "id": "shows", "name": "Live shows" }]
+}
+```
+
+**`GET /catalog/music/{catalogId}.json`** lists shows. Only `id` and `name` are required.
+
+```json
+{ "metas": [{ "id": "show:1", "name": "Live at the Hall", "artist": "Band", "venue": "The Hall",
+              "date": "2026-11-14", "poster": "https://example.com/art.jpg" }] }
+```
+
+**`GET /stream/music/{showId}.json`** returns ways to play the show, in any of three shapes:
+
+```json
+{ "streams": [
+  { "name": "FLAC", "tracks": [{ "title": "Opener", "url": "https://example.com/1.flac" }] },
+  { "title": "One track", "url": "https://example.com/set.mp3" },
+  { "title": "Whole show", "infoHash": "<40 hex characters>", "sources": ["tracker:udp://tracker.example:80"] }
+] }
+```
+
+Lantern plays the first set of direct links if there is one, and otherwise the first torrent.
+
+**Torrents are for music only.** Film and series addons still never play torrents. A music torrent is
+opened with libtorrent4j, and only its audio files (FLAC, MP3, OGG, Opus, M4A, AAC, WAV, AIFF) are downloaded,
+in running order. Every other file, video included, is skipped. Add `"fileIdx"` to play one file instead of
+the whole show. Downloads go to the app's cache folder and are deleted when you leave the player, and seeding
+is capped at 200 KB/s while a show plays.
+
+**Party features.** A show plays as one gapless queue. **Shuffle** on a row builds a 40-track mix from up
+to eight random shows in that row, never playing the same show twice in a row when it can avoid it. Mixes
+use direct links only, because opening several torrents at once takes too long. The now-playing screen
+shows the artwork, band, venue, date and the next three tracks, and keeps the TV awake.
+
+The sample addon includes three made-up shows with generated tones, so all of this can be tried locally.
+
 ## Remote control in the player
 
 | Key | Controls hidden | Controls showing |
@@ -125,7 +172,8 @@ elsewhere. The player turns to landscape and hides the system bars.
 ## Decisions worth knowing
 
 - **No media on disk.** The player has no cache, and artwork is cached in memory only. Room stores progress,
-  titles and image links.
+  titles and image links. The one exception is a music torrent, which has to be written to the cache folder
+  while it plays; it is deleted when the music player closes.
 - **Plain HTTP is allowed**, because self-hosted addons rarely have certificates. TMDB and Tenrai stay HTTPS-only.
 - **`targetSdk` is 36**, because targeting 37 needs a runtime permission to reach addons on the home network.
 - **Codec support comes from the device.** Some TVs can't decode DTS, AC3 or 10-bit video in MKV files.

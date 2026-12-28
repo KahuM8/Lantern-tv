@@ -1,6 +1,7 @@
 package app.lantern.tv.data.addon
 
 import app.lantern.tv.data.net.LenientJson
+import app.lantern.tv.domain.MUSIC_TYPE
 import app.lantern.tv.domain.Quality
 import app.lantern.tv.domain.StreamRequest
 import app.lantern.tv.domain.StreamSource
@@ -19,7 +20,15 @@ data class AddonManifest(
     val description: String,
     /** Null when the addon doesn't provide streams. */
     val streams: StreamRule?,
+    /** Music catalogs this addon lists on the Music tab. Empty for film and series addons. */
+    val musicCatalogs: List<MusicCatalog> = emptyList(),
 ) {
+    data class MusicCatalog(val id: String, val name: String)
+
+    /** True when the addon can answer `/stream/music/...`. */
+    val providesMusic: Boolean
+        get() = streams != null && (streams.types.isEmpty() || MUSIC_TYPE in streams.types)
+
     /** Empty lists mean "no restriction". */
     data class StreamRule(val types: List<String>, val idPrefixes: List<String>)
 
@@ -52,8 +61,17 @@ object AddonProtocol {
             version = root.string("version") ?: "",
             description = root.string("description") ?: "",
             streams = streamRule(root),
+            musicCatalogs = musicCatalogs(root),
         )
     }
+
+    private fun musicCatalogs(root: JsonObject): List<AddonManifest.MusicCatalog> =
+        (root["catalogs"] as? JsonArray).orEmpty().mapNotNull { element ->
+            val catalog = element as? JsonObject ?: return@mapNotNull null
+            if (catalog.string("type") != MUSIC_TYPE) return@mapNotNull null
+            val id = catalog.string("id") ?: return@mapNotNull null
+            AddonManifest.MusicCatalog(id, catalog.string("name") ?: id)
+        }
 
     private fun streamRule(root: JsonObject): AddonManifest.StreamRule? {
         val types = root.strings("types")
@@ -84,7 +102,10 @@ object AddonProtocol {
         return ParsedStreams(streams, unsupported = entries.size - streams.size)
     }
 
-    /** Returns null for anything that isn't a direct HTTP(S) stream. */
+    /**
+     * Returns null for anything that isn't a direct HTTP(S) stream. Torrents stay hidden here on
+     * purpose: films and series only ever play direct links. Music uses [MusicProtocol] instead.
+     */
     private fun parseStream(obj: JsonObject, provider: String): StreamSource? {
         val url = obj.string("url")?.takeIf(::isHttp) ?: return null
         val name = obj.string("name")
@@ -119,10 +140,10 @@ object AddonProtocol {
         else -> null
     }
 
-    private val blockedHeaders = setOf("host", "range", "content-length", "connection", "transfer-encoding")
+    internal val blockedHeaders = setOf("host", "range", "content-length", "connection", "transfer-encoding")
     private val headerName = Regex("""[A-Za-z0-9!#$%&'*+.^_`|~-]+""")
 
-    private fun requestHeaders(hints: JsonObject?): Map<String, String> {
+    internal fun requestHeaders(hints: JsonObject?): Map<String, String> {
         val request = (hints?.get("proxyHeaders") as? JsonObject)?.get("request") as? JsonObject
             ?: return emptyMap()
         return request.keys.mapNotNull { key ->
@@ -134,18 +155,18 @@ object AddonProtocol {
         }.toMap()
     }
 
-    private fun isHttp(url: String) =
+    internal fun isHttp(url: String) =
         url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
 
-    private fun parseObject(json: String): JsonObject =
+    internal fun parseObject(json: String): JsonObject =
         LenientJson.parseToJsonElement(json.removePrefix("\uFEFF")) as? JsonObject
             ?: throw SerializationException("Expected a JSON object")
 
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
-
-    private fun JsonObject.strings(key: String): List<String> =
-        (this[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-
     private fun String.oneLine() = lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("  ·  ")
 }
+
+internal fun JsonObject.string(key: String): String? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+
+internal fun JsonObject.strings(key: String): List<String> =
+    (this[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }

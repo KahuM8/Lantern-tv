@@ -16,6 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.lantern.tv.domain.TitleRef
+import app.lantern.tv.player.NowPlayingScreen
 import app.lantern.tv.player.PlayerScreen
 import app.lantern.tv.ui.detail.DetailScreen
 import app.lantern.tv.ui.main.MainScreen
@@ -53,11 +54,20 @@ data class DetailRoute(val titleKey: String)
 @Serializable
 data object PlayerRoute
 
+@Serializable
+data object MusicPlayerRoute
+
 @Composable
 private fun AppNavigation(navController: NavHostController, container: AppContainer) {
     NavHost(navController = navController, startDestination = MainRoute) {
         composable<MainRoute> {
-            MainScreen(onOpenTitle = { ref -> navController.navigate(DetailRoute(ref.key)) })
+            MainScreen(
+                onOpenTitle = { ref -> navController.navigate(DetailRoute(ref.key)) },
+                onPlayMusic = { request ->
+                    container.pendingMusic = request
+                    navController.navigate(MusicPlayerRoute) { launchSingleTop = true }
+                },
+            )
         }
         composable<DetailRoute> { entry ->
             val ref = TitleRef.parse(entry.toRoute<DetailRoute>().titleKey)
@@ -74,6 +84,9 @@ private fun AppNavigation(navController: NavHostController, container: AppContai
         composable<PlayerRoute> {
             // Naming the route makes a second exit request harmless.
             PlayerScreen(onExit = { navController.popBackStack<PlayerRoute>(inclusive = true) })
+        }
+        composable<MusicPlayerRoute> {
+            NowPlayingScreen(onExit = { navController.popBackStack<MusicPlayerRoute>(inclusive = true) })
         }
     }
 }

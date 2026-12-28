@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import app.lantern.tv.data.CatalogHub
 import app.lantern.tv.data.addon.AddonClient
+import app.lantern.tv.data.addon.MusicAddons
 import app.lantern.tv.data.addon.StreamResolver
 import app.lantern.tv.data.db.AddonRepository
 import app.lantern.tv.data.db.AppDatabase
@@ -14,10 +15,12 @@ import app.lantern.tv.data.jikan.JikanRepository
 import app.lantern.tv.data.net.HttpFetcher
 import app.lantern.tv.data.net.OkHttpFetcher
 import app.lantern.tv.data.tmdb.TmdbRepository
+import app.lantern.tv.data.torrent.TorrentEngine
 import app.lantern.tv.domain.CatalogRepository
 import app.lantern.tv.domain.CatalogSource
 import app.lantern.tv.domain.PlayTarget
 import app.lantern.tv.domain.StreamSource
+import app.lantern.tv.player.MusicPlayRequest
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -67,6 +70,12 @@ class AppContainer(context: Context) {
     val addons = AddonRepository(database.addonDao(), addonClient)
     val resolver = StreamResolver(addonClient, builtIn = DemoRepository::streamsFor)
 
+    /** Live music: catalogs and sources from the same installed addons. */
+    val musicAddons = MusicAddons(http)
+
+    /** Only the music player uses this, and only for audio files. Starts on first use. */
+    val torrents = TorrentEngine(context.applicationContext)
+
     val hasTmdbKey: Boolean = BuildConfig.TMDB_API_KEY.isNotBlank()
 
     val catalog: CatalogHub = run {
@@ -88,6 +97,9 @@ class AppContainer(context: Context) {
      * because stream URLs can carry access tokens, which shouldn't end up in saved state.
      */
     var pendingPlayback: PlaybackRequest? = null
+
+    /** The same hand-off for the music player. */
+    var pendingMusic: MusicPlayRequest? = null
 }
 
 data class PlaybackRequest(val target: PlayTarget, val stream: StreamSource, val startPositionMs: Long)
