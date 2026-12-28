@@ -42,8 +42,10 @@ import androidx.tv.material3.Text
 import app.lantern.tv.R
 import app.lantern.tv.domain.Section
 import app.lantern.tv.domain.TitleRef
+import app.lantern.tv.player.MusicPlayRequest
 import app.lantern.tv.ui.browse.BrowseScreen
 import app.lantern.tv.ui.components.FocusTile
+import app.lantern.tv.ui.music.MusicScreen
 import app.lantern.tv.ui.search.SearchScreen
 import app.lantern.tv.ui.settings.SettingsScreen
 import app.lantern.tv.ui.theme.DeviceLayout
@@ -56,6 +58,7 @@ private enum class Tab(val label: String, @DrawableRes val icon: Int, val sectio
     Movies("Films", R.drawable.ic_movie, Section.MOVIES),
     Series("Series", R.drawable.ic_tv, Section.SERIES),
     Anime("Anime", R.drawable.ic_star, Section.ANIME),
+    Music("Music", R.drawable.ic_audio),
     Settings("Settings", R.drawable.ic_settings),
 }
 
@@ -63,7 +66,7 @@ private enum class Tab(val label: String, @DrawableRes val icon: Int, val sectio
 private val RailWidth = 80.dp
 
 @Composable
-fun MainScreen(onOpenTitle: (TitleRef) -> Unit) {
+fun MainScreen(onOpenTitle: (TitleRef) -> Unit, onPlayMusic: (MusicPlayRequest) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     // Keeps scroll position and last-focused card per tab.
     val tabStates = rememberSaveableStateHolder()
@@ -76,6 +79,7 @@ fun MainScreen(onOpenTitle: (TitleRef) -> Unit) {
             when {
                 section != null -> BrowseScreen(section, onOpenTitle)
                 tab == Tab.Search -> SearchScreen(onOpenTitle)
+                tab == Tab.Music -> MusicScreen(onPlayMusic)
                 else -> SettingsScreen()
             }
         }

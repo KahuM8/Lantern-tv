@@ -19,6 +19,10 @@ data class AddonUrl(val base: String, val query: String = "") {
     fun stream(type: String, id: String): String =
         "$base/stream/${segment(type)}/${segment(id)}.json$query"
 
+    /** `{addonUrl}/catalog/{type}/{id}.json` */
+    fun catalog(type: String, id: String): String =
+        "$base/catalog/${segment(type)}/${segment(id)}.json$query"
+
     companion object {
         // A colon is legal inside a path segment, and simple static hosts expect it unescaped.
         private fun segment(value: String) = urlEncode(value).replace("%3A", ":")

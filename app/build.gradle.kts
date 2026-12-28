@@ -119,5 +119,11 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
+    // Torrent engine for music. The native parts cover TVs (arm), phones (arm64) and the emulator (x86_64).
+    implementation(libs.libtorrent4j)
+    implementation(libs.libtorrent4j.android.arm)
+    implementation(libs.libtorrent4j.android.arm64)
+    implementation(libs.libtorrent4j.android.x64)
+
     testImplementation(libs.junit)
 }
