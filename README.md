@@ -15,7 +15,9 @@ To use your own phone, turn on Developer options and USB debugging, then connect
 
 **Without Android Studio:** push this folder to a GitHub repository. The included workflow builds the app,
 and the APK appears under Actions → the latest run → Artifacts. Download it on your phone, unzip it and
-install it. Each run signs with a new debug key, so uninstall the old version before installing a newer one.
+install it. To let new versions install over old ones, add a repository secret named `SIGNING_KEY` containing a
+base64-encoded PKCS12 keystore (alias `lantern`, password `lantern-signing`). Without it, each run signs with
+a new key and you have to uninstall the old version first.
 To use TMDB there, add the key as a repository secret named `TMDB_API_KEY`.
 
 From a terminal: `./gradlew :app:assembleDebug`, or `./gradlew :app:testDebugUnitTest` for the tests.

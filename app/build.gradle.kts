@@ -15,6 +15,10 @@ val localProperties = Properties().apply {
 val tmdbApiKey: String =
     (localProperties.getProperty("TMDB_API_KEY") ?: System.getenv("TMDB_API_KEY") ?: "").trim()
 
+// Android only installs an update over the top if it's signed with the same key. The build server
+// provides one here; anywhere else this is unset and the machine's own debug key is used.
+val signingKeystore: String? = System.getenv("LANTERN_KEYSTORE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "app.lantern.tv"
     compileSdk {
@@ -35,7 +39,23 @@ android {
         buildConfigField("String", "TMDB_API_KEY", "\"${tmdbApiKey.replace("\"", "")}\"")
     }
 
+    signingConfigs {
+        if (signingKeystore != null) {
+            create("stable") {
+                storeFile = file(signingKeystore)
+                storeType = "PKCS12"
+                // Not a secret: the keystore file itself is what's kept private.
+                storePassword = "lantern-signing"
+                keyAlias = "lantern"
+                keyPassword = "lantern-signing"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfigs.findByName("stable")?.let { signingConfig = it }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
