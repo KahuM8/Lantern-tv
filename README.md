@@ -148,6 +148,9 @@ shows the artwork, band, venue, date and the next three tracks, and keeps the TV
 
 The sample addon includes three made-up shows with generated tones, so all of this can be tried locally.
 
+The guards that keep torrents audio-only, and what a change to each would allow, are listed in
+[docs/torrent-risks.md](docs/torrent-risks.md).
+
 ## Remote control in the player
 
 | Key | Controls hidden | Controls showing |
