@@ -18,7 +18,9 @@ val tmdbApiKey: String =
 android {
     namespace = "app.lantern.tv"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 1 // Required by Compose 1.13
+        }
     }
 
     defaultConfig {

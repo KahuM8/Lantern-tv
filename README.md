@@ -6,7 +6,7 @@ Media3. It streams everything, stores no media, and contains no analytics or tra
 
 ## Run it
 
-1. Open this folder in a current Android Studio that supports AGP 9.5, with SDK platform 37 installed.
+1. Open this folder in a current Android Studio that supports AGP 9.5, with SDK platform 37.1 installed.
 2. Optional: copy `local.properties.example` to `local.properties` and set `TMDB_API_KEY`.
    Without a key, films and series show two bundled open films and a sample series. Anime needs no key.
 3. Run the `app` configuration on an Android TV or phone, real or emulated (Android 7.0 or later).
