@@ -4,7 +4,12 @@ package app.lantern.tv.domain
  * What we want to watch, expressed in the addon protocol's terms.
  * Both lists are ordered by preference; each addon answers the first combination it supports.
  */
-data class StreamRequest(val types: List<String>, val ids: List<String>)
+data class StreamRequest(
+    val types: List<String>,
+    val ids: List<String>,
+    /** The title's own name, so the language filter can ignore it. */
+    val title: String? = null,
+)
 
 enum class Quality(val label: String, val rank: Int) {
     UHD("4K", 5),
@@ -102,6 +107,7 @@ data class PlayTarget(val item: CatalogItem, val episode: Episode?, val streamId
                 if (item.ref.source == CatalogSource.JIKAN) add("anime")
             },
             ids = streamIds,
+            title = item.title,
         )
 }
 

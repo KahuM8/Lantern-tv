@@ -25,6 +25,8 @@ import app.lantern.tv.data.db.WatchHistory
 import app.lantern.tv.data.net.HttpFetcher
 import app.lantern.tv.data.net.get
 import app.lantern.tv.data.net.userMessage
+import app.lantern.tv.domain.AudioLanguage
+import app.lantern.tv.domain.CatalogSource
 import app.lantern.tv.domain.StreamFormat
 import app.lantern.tv.domain.SubtitleFormat
 import app.lantern.tv.domain.SubtitleSource
@@ -151,6 +153,13 @@ class PlayerViewModel(
     }
 
     init {
+        // Files with several audio tracks (often tagged "MULTI") start in English, or English then
+        // Japanese for anime, instead of whichever track the file lists first.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguages(
+                *AudioLanguage.preferredTracks(target.item.ref.source == CatalogSource.JIKAN).toTypedArray(),
+            )
+            .build()
         player.addListener(listener)
         load(request.startPositionMs)
         player.playWhenReady = true

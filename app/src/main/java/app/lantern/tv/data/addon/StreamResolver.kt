@@ -3,6 +3,7 @@ package app.lantern.tv.data.addon
 import app.lantern.tv.data.net.HttpFetcher
 import app.lantern.tv.data.net.get
 import app.lantern.tv.data.net.userMessage
+import app.lantern.tv.domain.AudioLanguage
 import app.lantern.tv.domain.StreamRequest
 import app.lantern.tv.domain.StreamSource
 import kotlinx.coroutines.CancellationException
@@ -23,6 +24,8 @@ sealed interface AddonOutcome {
         override val provider: String,
         val streams: List<StreamSource>,
         val unsupported: Int,
+        /** Streams hidden because they're tagged with an audio language you didn't ask for. */
+        val otherLanguage: Int = 0,
     ) : AddonOutcome
 
     data class Failed(override val order: Int, override val provider: String, val message: String) : AddonOutcome
@@ -57,17 +60,28 @@ class StreamResolver(
 
         addons.filter { it.enabled }.forEachIndexed { order, addon ->
             val (type, id) = addon.manifest.match(request) ?: return@forEachIndexed
-            launch { send(query(order, addon, type, id)) }
+            launch { send(query(order, addon, type, id, request)) }
         }
     }
 
-    private suspend fun query(order: Int, addon: InstalledAddon, type: String, id: String): AddonOutcome {
+    private suspend fun query(
+        order: Int,
+        addon: InstalledAddon,
+        type: String,
+        id: String,
+        request: StreamRequest,
+    ): AddonOutcome {
         val name = addon.manifest.name
         return try {
             val parsed = withTimeoutOrNull(timeoutMs) { client.fetchStreams(addon, type, id) }
                 ?: return AddonOutcome.Failed(order, name, "The addon took too long to respond.")
+            val allowed = AudioLanguage.allowedFor(request)
+            val (kept, hidden) = parsed.streams.partition { AudioLanguage.isAllowed(it, allowed, request.title) }
             // sortedBy is stable, so the addon's own ordering survives within each quality.
-            AddonOutcome.Found(order, name, parsed.streams.sortedByDescending { it.quality.rank }, parsed.unsupported)
+            AddonOutcome.Found(
+                order, name, kept.sortedByDescending { it.quality.rank }, parsed.unsupported,
+                otherLanguage = hidden.size,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

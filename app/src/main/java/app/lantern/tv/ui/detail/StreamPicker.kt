@@ -140,9 +140,14 @@ private fun PickerPanel(state: PickerState, onDismiss: () -> Unit, onPick: (Stre
             )
         }
         val unsupported = found.sumOf { it.unsupported }
-        if (unsupported > 0) {
+        val otherLanguage = found.sumOf { it.otherLanguage }
+        val hiddenNotes = listOfNotNull(
+            "$unsupported hidden because they aren't direct HTTP links.".takeIf { unsupported > 0 },
+            "$otherLanguage hidden because they're in another language.".takeIf { otherLanguage > 0 },
+        )
+        if (hiddenNotes.isNotEmpty()) {
             Text(
-                "$unsupported hidden because they aren't direct HTTP links.",
+                hiddenNotes.joinToString("\n"),
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextMuted,
             )
