@@ -7,7 +7,7 @@ package app.lantern.tv.domain
 data class StreamRequest(
     val types: List<String>,
     val ids: List<String>,
-    /** The title's own name, so the language filter can ignore it. */
+    /** The title's own name, so language detection can ignore it. */
     val title: String? = null,
 )
 
@@ -50,6 +50,8 @@ data class StreamSource(
     val subtitles: List<SubtitleSource> = emptyList(),
     /** Extra HTTP headers the host requires, sent with every media request. */
     val headers: Map<String, String> = emptyMap(),
+    /** Which section of the stream picker it belongs in. */
+    val audio: AudioLanguage.Group = AudioLanguage.Group.UNLABELLED,
 )
 
 enum class SubtitleFormat {

@@ -24,8 +24,6 @@ sealed interface AddonOutcome {
         override val provider: String,
         val streams: List<StreamSource>,
         val unsupported: Int,
-        /** Streams hidden because they're tagged with an audio language you didn't ask for. */
-        val otherLanguage: Int = 0,
     ) : AddonOutcome
 
     data class Failed(override val order: Int, override val provider: String, val message: String) : AddonOutcome
@@ -75,13 +73,9 @@ class StreamResolver(
         return try {
             val parsed = withTimeoutOrNull(timeoutMs) { client.fetchStreams(addon, type, id) }
                 ?: return AddonOutcome.Failed(order, name, "The addon took too long to respond.")
-            val allowed = AudioLanguage.allowedFor(request)
-            val (kept, hidden) = parsed.streams.partition { AudioLanguage.isAllowed(it, allowed, request.title) }
+            val tagged = parsed.streams.map { it.copy(audio = AudioLanguage.group(it, request.title)) }
             // sortedBy is stable, so the addon's own ordering survives within each quality.
-            AddonOutcome.Found(
-                order, name, kept.sortedByDescending { it.quality.rank }, parsed.unsupported,
-                otherLanguage = hidden.size,
-            )
+            AddonOutcome.Found(order, name, tagged.sortedByDescending { it.quality.rank }, parsed.unsupported)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
