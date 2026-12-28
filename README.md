@@ -33,7 +33,7 @@ app/src/main/java/app/lantern/tv/
 ├── data/
 │   ├── CatalogHub.kt      Combines metadata sources; search tolerates one failing
 │   ├── addon/             Address handling, protocol parser, parallel stream resolver
-│   ├── jikan/             Anime: rate limiting, retries, paged episode lists
+│   ├── jikan/             Anime (Tenrai API, Jikan format): rate limiting, retries, episodes
 │   ├── tmdb/              Films and series
 │   ├── demo/              Bundled fallback catalog
 │   ├── db/                Room: watch history and installed addons
@@ -124,8 +124,9 @@ elsewhere. The player turns to landscape and hides the system bars.
 
 - **No media on disk.** The player has no cache, and artwork is cached in memory only. Room stores progress,
   titles and image links.
-- **Plain HTTP is allowed**, because self-hosted addons rarely have certificates. TMDB and Jikan stay HTTPS-only.
+- **Plain HTTP is allowed**, because self-hosted addons rarely have certificates. TMDB and Tenrai stay HTTPS-only.
 - **`targetSdk` is 36**, because targeting 37 needs a runtime permission to reach addons on the home network.
 - **Codec support comes from the device.** Some TVs can't decode DTS, AC3 or 10-bit video in MKV files.
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Jikan is an unofficial MyAnimeList API.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Tenrai is an unofficial MyAnimeList API.
+It replaced Jikan, whose public service closed in October 2026; the data format is the same.

@@ -2,7 +2,9 @@ package app.lantern.tv
 
 import app.lantern.tv.data.demo.DemoRepository
 import app.lantern.tv.data.jikan.JikanAnime
+import app.lantern.tv.data.jikan.JikanApi
 import app.lantern.tv.data.jikan.JikanEpisode
+import app.lantern.tv.data.jikan.JikanRepository
 import app.lantern.tv.data.jikan.episodeRanges
 import app.lantern.tv.data.jikan.mergeEpisodes
 import app.lantern.tv.data.jikan.parseDuration
@@ -153,6 +155,44 @@ class JikanMappingTest {
         assertEquals(24, parseDuration("24 min per ep"))
         assertEquals(112, parseDuration("1 hr 52 min"))
         assertNull(parseDuration("Unknown"))
+    }
+}
+
+/** Decodes responses shaped like the live service's, including fields the app doesn't use. */
+class AnimeApiTest {
+    private val requested = mutableListOf<String>()
+    private val api = JikanApi(
+        { url, _ ->
+            requested += url
+            if ("/episodes" in url) {
+                """{"pagination":{"last_visible_page":1,"has_next_page":false},"data":[
+                    {"mal_id":1,"title":"First","aired":"2026-10-02","duration":1440,"score":3.92,"filler":true},
+                    {"mal_id":2,"title":null,"aired":null,"filler":false}]}"""
+            } else {
+                """{"pagination":{"last_visible_page":6,"items":{"count":1}},"data":[
+                    {"mal_id":61987,"title":"Kusuriya","title_english":"Apothecary","type":"TV","episodes":12,
+                     "images":{"jpg":{"image_url":"https://i/s.jpg","large_image_url":"https://i/l.jpg"},"webp":{}},
+                     "trailer":{"youtube_id":"x","images":{"maximum_image_url":null}},"score":8.39,"year":null,
+                     "aired":{"from":"2026-10-02","to":null},"genres":[{"mal_id":8,"name":"Drama"}],
+                     "rating":"PG-13","synopsis":null}]}"""
+            }
+        },
+        limiter = RateLimiter(0, 100),
+    )
+
+    @Test
+    fun `lists and episodes decode`() = runBlocking {
+        val item = JikanRepository(api).rows(Section.HOME).first().load().single()
+        assertEquals("Apothecary", item.title)
+        assertEquals("https://i/l.jpg", item.posterUrl)
+        assertEquals("year falls back to the air date", 2026, item.year)
+        assertEquals("", item.overview)
+        assertTrue(requested.single().startsWith("https://api.tenrai.org/v1/seasons/now"))
+
+        val episodes = api.episodes("61987", 1)
+        assertEquals(1, episodes.pagination?.lastVisiblePage)
+        assertEquals(listOf(true, false), episodes.data.map { it.filler })
+        assertNull(episodes.data[1].title)
     }
 }
 

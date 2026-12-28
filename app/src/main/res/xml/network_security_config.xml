@@ -7,6 +7,6 @@
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">themoviedb.org</domain>
         <domain includeSubdomains="true">tmdb.org</domain>
-        <domain includeSubdomains="true">jikan.moe</domain>
+        <domain includeSubdomains="true">tenrai.org</domain>
     </domain-config>
 </network-security-config>

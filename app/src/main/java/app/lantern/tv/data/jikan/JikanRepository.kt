@@ -21,7 +21,10 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-// --- Wire format (https://docs.api.jikan.moe) ---
+// The public Jikan API closed on 1 October 2026. Tenrai, one of the replacements Jikan's maintainers
+// list, serves the same v4 format and MyAnimeList ids, so the names here still say Jikan.
+
+// --- Wire format (https://api.tenrai.org/documentation) ---
 
 @Serializable
 data class JikanList<T>(val data: List<T> = emptyList(), val pagination: JikanPagination? = null)
@@ -149,8 +152,8 @@ fun mergeEpisodes(listed: List<JikanEpisode>, group: EpisodeGroup, count: Int?, 
 
 class JikanApi(
     private val http: HttpFetcher,
-    private val baseUrl: String = "https://api.jikan.moe/v4",
-    // Published limits are 3 per second and 60 per minute; stay just inside both.
+    private val baseUrl: String = "https://api.tenrai.org/v1",
+    // Tenrai allows 120 requests a minute. Staying well below that is kind to a free service.
     private val limiter: RateLimiter = RateLimiter(minSpacingMs = 400, maxPerWindow = 55),
     private val retryDelayMs: Long = 1_200,
 ) {

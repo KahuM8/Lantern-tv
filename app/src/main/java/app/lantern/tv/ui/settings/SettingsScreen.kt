@@ -168,7 +168,7 @@ fun SettingsScreen() {
             }
             Text(
                 "Lantern ${BuildConfig.VERSION_NAME}. $source Anime details come from MyAnimeList through " +
-                    "the unofficial Jikan API. No ads, analytics or tracking.",
+                    "the unofficial Tenrai API. No ads, analytics or tracking.",
                 color = Palette.TextMuted,
                 modifier = Modifier.widthIn(max = 600.dp),
             )
