@@ -179,6 +179,11 @@ elsewhere. The player turns to landscape and hides the system bars.
   while it plays; it is deleted when the music player closes.
 - **Plain HTTP is allowed**, because self-hosted addons rarely have certificates. TMDB and Tenrai stay HTTPS-only.
 - **`targetSdk` is 36**, because targeting 37 needs a runtime permission to reach addons on the home network.
+- **Streams in other languages are hidden.** Films and series show English streams, and anime shows English
+  and Japanese. Addons have no standard language field, so Lantern reads tags in the stream's name ("ITA",
+  "Hindi", "🇫🇷", "Dual Audio") and keeps anything untagged. The picker says how many it hid. In files with
+  several audio tracks, the player starts on English, or English then Japanese for anime. The rules are in
+  `domain/AudioLanguage.kt`.
 - **Codec support comes from the device.** Some TVs can't decode DTS, AC3 or 10-bit video in MKV files.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Tenrai is an unofficial MyAnimeList API.
