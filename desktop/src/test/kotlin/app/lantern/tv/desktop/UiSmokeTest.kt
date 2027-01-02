@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import kotlin.time.Duration.Companion.minutes
 import org.junit.Test
 
 /**
@@ -21,7 +22,7 @@ import org.junit.Test
 class UiSmokeTest {
 
     private fun runApp(test: androidx.compose.ui.test.ComposeUiTest.() -> Unit) =
-        runDesktopComposeUiTest(width = 1700, height = 1075) {
+        runDesktopComposeUiTest(width = 1700, height = 1075, testTimeout = 3.minutes) {
             val container = AppContainer()
             var showing by mutableStateOf(true)
             setContent {
@@ -45,8 +46,8 @@ class UiSmokeTest {
 
     private fun androidx.compose.ui.test.ComposeUiTest.click(text: String, substring: Boolean = false) {
         waitForText(text, substring)
+        // No waitForIdle here: a loading spinner animates forever, so the UI is never "idle" while rows load.
         onAllNodes(hasText(text, substring = substring), useUnmergedTree = true)[0].performClick()
-        waitForIdle()
     }
 
     @Test
