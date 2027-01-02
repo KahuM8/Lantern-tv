@@ -64,6 +64,14 @@ fun main() {
     // The video is drawn by VLC in a native window. Menus and dialogs must be real windows too,
     // or they'd open behind the video.
     System.setProperty("compose.layers.type", "WINDOW")
+    // An installed app has no console, so write crashes somewhere they can be found.
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        runCatching {
+            java.io.File(app.lantern.tv.data.db.AppDirs.data, "crash.log")
+                .appendText("${java.time.Instant.now()} [${thread.name}]\n${error.stackTraceToString()}\n")
+        }
+        error.printStackTrace()
+    }
     runApp()
 }
 

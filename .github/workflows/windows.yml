@@ -28,3 +28,27 @@ jobs:
             desktop/build/compose/binaries/main/msi/*.msi
             desktop/build/compose/binaries/main/exe/*.exe
           if-no-files-found: error
+      # Opens the built app for a short while and takes a screenshot, to catch crashes at startup.
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          choco install vlc -y --no-progress | Out-Null
+          $exe = Get-ChildItem desktop/build/compose/binaries/main/app -Recurse -Filter Lantern.exe | Select-Object -First 1
+          $proc = Start-Process $exe.FullName -PassThru
+          Start-Sleep -Seconds 30
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          $bmp.Save("smoke/home.png")
+          $crash = Join-Path $env:APPDATA "Lantern/crash.log"
+          if (Test-Path $crash) { Copy-Item $crash smoke/; Get-Content $crash }
+          if ($proc.HasExited) { Write-Error "Lantern exited during startup (code $($proc.ExitCode))" }
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: smoke/
+          if-no-files-found: ignore
