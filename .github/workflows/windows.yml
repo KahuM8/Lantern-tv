@@ -42,6 +42,12 @@ jobs:
           [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
           New-Item -ItemType Directory -Force smoke | Out-Null
           $bmp.Save("smoke/home.png")
+          # TEMPORARY: print a small JPEG so the screenshot can be checked without downloading artifacts.
+          $small = New-Object System.Drawing.Bitmap $bmp, 1100, ([int]($bounds.Height * 1100 / $bounds.Width))
+          $small.Save("smoke/home.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+          Write-Output "SCREENSHOT-BEGIN"
+          [Convert]::ToBase64String([IO.File]::ReadAllBytes("smoke/home.jpg")) -split '(.{4000})' | Where-Object { $_ } | ForEach-Object { Write-Output "B64:$_" }
+          Write-Output "SCREENSHOT-END"
           $crash = Join-Path $env:APPDATA "Lantern/crash.log"
           if (Test-Path $crash) { Copy-Item $crash smoke/; Get-Content $crash }
           if ($proc.HasExited) { Write-Error "Lantern exited during startup (code $($proc.ExitCode))" }

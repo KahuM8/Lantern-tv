@@ -25,6 +25,37 @@ From a terminal: `./gradlew :app:assembleDebug`, or `./gradlew :app:testDebugUni
 `local.properties` is git-ignored. On CI, set a `TMDB_API_KEY` environment variable instead. The key is
 compiled into the APK, so anyone you give the APK to can extract it.
 
+## Windows app
+
+`desktop/` is a Windows version of Lantern built with Compose Desktop. It shares the Android app's plain-Kotlin
+code (catalogs, addons, stream grouping by language, watch rules and the browse, detail and music view models)
+straight from `app/src/main/java`, so both behave the same. Only the screens, the player and storage are its own.
+
+**Install it:** open GitHub → Actions → **Build Windows app** → the latest run → Artifacts →
+`lantern-windows-installer`. Unzip it and run the `.msi` (or the `.exe`). It installs for your user only, with a
+Start menu entry and a desktop shortcut. Each build's version comes from its run number, so a newer installer
+upgrades the old one.
+
+**VLC is required.** Video and music play through libVLC, which handles MKV, HEVC, AC3 and DTS. Install the
+64-bit VLC from [videolan.org](https://www.videolan.org/vlc/) first. Lantern finds it by itself.
+
+**TMDB:** there's no compiled-in key on Windows. Paste one in Settings; it's stored on the PC only.
+
+**Where things live:** addons, watch history and settings are in `%APPDATA%\Lantern`. If the app ever closes
+unexpectedly, `crash.log` in that folder says why.
+
+**Differences from the TV app**
+
+- Mouse and keyboard: Space plays or pauses, ←/→ seek 10 seconds, ↑/↓ change volume, M mutes, F or a
+  double-click toggles full screen, Esc goes back.
+- Only the `Referer` and `User-Agent` stream headers are sent, because libVLC can't send others. Streams
+  that need other headers may not play.
+- No torrent engine: music shows that are torrent-only say so instead of playing. Direct links and mixes work.
+- Music plays track after track, not gaplessly.
+
+**Build it yourself:** with JDK 17 or later, `./gradlew -p desktop run` starts it, and
+`./gradlew -p desktop packageMsi` makes an installer in `desktop/build/compose/binaries/main/msi`.
+
 ## Structure
 
 ```
