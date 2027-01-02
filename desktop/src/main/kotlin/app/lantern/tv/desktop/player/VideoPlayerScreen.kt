@@ -5,13 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -42,11 +43,11 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import app.lantern.tv.desktop.AppContainer
 import app.lantern.tv.desktop.LocalKeys
 import app.lantern.tv.desktop.LocalWindowControls
 import app.lantern.tv.desktop.PlaybackRequest
+import app.lantern.tv.desktop.ui.Chip
 import app.lantern.tv.desktop.ui.Message
 import app.lantern.tv.desktop.ui.Palette
 import app.lantern.tv.desktop.ui.PrimaryButton
@@ -175,7 +176,7 @@ fun VideoPlayerScreen(request: PlaybackRequest, container: AppContainer, onBack:
 @Composable
 private fun Controls(player: VideoPlayer, state: PlayerUiState, fullscreen: Boolean, onFullscreen: () -> Unit) {
     var dragging by remember { mutableStateOf<Float?>(null) }
-    var showSubtitleDialog by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf<TrackPanel?>(null) }
 
     Column(
         Modifier.fillMaxWidth().background(Palette.Background).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -218,18 +219,12 @@ private fun Controls(player: VideoPlayer, state: PlayerUiState, fullscreen: Bool
 
             Box(Modifier.weight(1f))
 
-            TrackMenu(
-                label = "Audio",
-                options = state.audio,
-                footer = null,
-                onSelect = player::selectAudio,
-            )
-            TrackMenu(
-                label = "Subtitles",
-                options = state.subtitles,
-                footer = "Load from a link…" to { showSubtitleDialog = true },
-                onSelect = player::selectSubtitle,
-            )
+            ControlButton(if (panel == TrackPanel.AUDIO) "Audio ▾" else "Audio ▸") {
+                panel = if (panel == TrackPanel.AUDIO) null else TrackPanel.AUDIO
+            }
+            ControlButton(if (panel == TrackPanel.SUBTITLES) "Subtitles ▾" else "Subtitles ▸") {
+                panel = if (panel == TrackPanel.SUBTITLES) null else TrackPanel.SUBTITLES
+            }
             ControlButton(if (state.muted) "🔇" else "🔊") { player.toggleMute() }
             Slider(
                 value = if (state.muted) 0f else state.volume.coerceIn(0, 150) / 150f,
@@ -244,15 +239,16 @@ private fun Controls(player: VideoPlayer, state: PlayerUiState, fullscreen: Bool
             color = Palette.TextMuted.copy(alpha = 0.7f),
             style = MaterialTheme.typography.bodySmall,
         )
+        when (panel) {
+            TrackPanel.AUDIO -> TrackChoices(state.audio, "This stream has one audio track.", player::selectAudio)
+            TrackPanel.SUBTITLES -> {
+                TrackChoices(state.subtitles, "No subtitles in this stream.", player::selectSubtitle)
+                SubtitleLink(state.subtitleStatus, player::loadSubtitle)
+            }
+            null -> Unit
+        }
     }
 
-    if (showSubtitleDialog) {
-        SubtitleDialog(
-            status = state.subtitleStatus,
-            onLoad = player::loadSubtitle,
-            onDismiss = { showSubtitleDialog = false },
-        )
-    }
 }
 
 @Composable
@@ -262,66 +258,38 @@ private fun ControlButton(text: String, enabled: Boolean = true, onClick: () -> 
     }
 }
 
+/*
+ * Track choices open inside the controls bar rather than as pop-up menus. VLC draws the video in a
+ * native window, and pop-ups would either open behind it or, as separate windows, fail to size.
+ */
+private enum class TrackPanel { AUDIO, SUBTITLES }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TrackMenu(
-    label: String,
-    options: List<TrackOption>,
-    footer: Pair<String, () -> Unit>?,
-    onSelect: (TrackOption) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        ControlButton(label, enabled = options.isNotEmpty() || footer != null) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            (if (option.selected) "✓  " else "     ") + option.label,
-                            color = if (option.selected) Palette.Accent else Palette.Text,
-                        )
-                    },
-                    onClick = {
-                        onSelect(option)
-                        open = false
-                    },
-                )
-            }
-            if (footer != null) {
-                DropdownMenuItem(
-                    text = { Text(footer.first, color = Palette.Text) },
-                    onClick = {
-                        footer.second()
-                        open = false
-                    },
-                )
-            }
-        }
+private fun TrackChoices(options: List<TrackOption>, empty: String, onSelect: (TrackOption) -> Unit) {
+    if (options.isEmpty()) {
+        Text(empty, color = Palette.TextMuted)
+        return
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { option -> Chip(option.label, selected = option.selected, onClick = { onSelect(option) }) }
     }
 }
 
 @Composable
-private fun SubtitleDialog(status: String?, onLoad: (String) -> Unit, onDismiss: () -> Unit) {
+private fun SubtitleLink(status: String?, onLoad: (String) -> Unit) {
     var url by remember { mutableStateOf("") }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.background(Palette.Surface).padding(24.dp).width(520.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Load subtitles", style = MaterialTheme.typography.titleLarge)
-            Text("Paste a link to an SRT or VTT file.", color = Palette.TextMuted)
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                singleLine = true,
-                placeholder = { Text("https://…/subtitles.srt") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            status?.let { Text(it, color = Palette.TextMuted) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryButton("Load", { onLoad(url) }, enabled = url.isNotBlank())
-                SecondaryButton("Close", onDismiss)
-            }
-        }
+    val keys = LocalKeys.current
+    DisposableEffect(Unit) { onDispose { keys.typing = false } }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            singleLine = true,
+            placeholder = { Text("Load subtitles from a link to an SRT or VTT file") },
+            modifier = Modifier.width(520.dp).onFocusChanged { keys.typing = it.isFocused },
+        )
+        PrimaryButton("Load", { onLoad(url) }, enabled = url.isNotBlank())
+        status?.let { Text(it, color = Palette.TextMuted) }
     }
 }

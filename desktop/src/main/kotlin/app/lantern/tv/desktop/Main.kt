@@ -66,9 +66,6 @@ import coil3.request.crossfade
 import org.jetbrains.skia.Image
 
 fun main() {
-    // The video is drawn by VLC in a native window. Menus and dialogs must be real windows too,
-    // or they'd open behind the video.
-    System.setProperty("compose.layers.type", "WINDOW")
     // An installed app has no console, so write crashes somewhere they can be found.
     Thread.setDefaultUncaughtExceptionHandler { thread, error -> logCrash(thread.name, error) }
     runApp()
@@ -108,7 +105,7 @@ private fun runApp() = application {
             title = "Lantern",
             icon = icon,
             state = windowState,
-            onPreviewKeyEvent = { keys.handler?.invoke(it) ?: false },
+            onPreviewKeyEvent = { if (keys.typing) false else keys.handler?.invoke(it) ?: false },
         ) {
             val window = remember {
                 WindowControls(
@@ -128,6 +125,9 @@ private fun runApp() = application {
 /** Lets the player screen take over the keyboard while it's open. */
 class KeyDispatcher {
     var handler: ((KeyEvent) -> Boolean)? = null
+
+    /** Set while a text field in the player has focus, so typing a space doesn't pause the video. */
+    var typing = false
 }
 
 class WindowControls(val isFullscreen: () -> Boolean, val setFullscreen: (Boolean) -> Unit) {
