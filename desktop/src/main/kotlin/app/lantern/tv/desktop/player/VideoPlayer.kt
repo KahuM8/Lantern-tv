@@ -25,9 +25,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import uk.co.caprica.vlcj.media.MediaSlaveType
+import uk.co.caprica.vlcj.media.TrackType
 import uk.co.caprica.vlcj.player.base.MediaPlayer
 import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
-import uk.co.caprica.vlcj.player.base.TrackType
 import uk.co.caprica.vlcj.player.component.EmbeddedMediaPlayerComponent
 
 const val SEEK_STEP_MS = 10_000L
