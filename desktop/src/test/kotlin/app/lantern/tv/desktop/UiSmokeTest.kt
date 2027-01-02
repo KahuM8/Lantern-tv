@@ -1,6 +1,9 @@
 package app.lantern.tv.desktop
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
@@ -20,15 +23,19 @@ class UiSmokeTest {
     private fun runApp(test: androidx.compose.ui.test.ComposeUiTest.() -> Unit) =
         runDesktopComposeUiTest(width = 1700, height = 1075) {
             val container = AppContainer()
+            var showing by mutableStateOf(true)
             setContent {
                 CompositionLocalProvider(
                     LocalDensity provides Density(1.25f),
                     LocalWindowControls provides WindowControls(isFullscreen = { false }, setFullscreen = {}),
                 ) {
-                    LanternApp(container)
+                    if (showing) LanternApp(container)
                 }
             }
             test()
+            // Close the app so screens that are still loading from the network stop before the test ends.
+            showing = false
+            waitForIdle()
         }
 
     private fun androidx.compose.ui.test.ComposeUiTest.waitForText(text: String, substring: Boolean = false) =

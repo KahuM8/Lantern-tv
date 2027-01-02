@@ -75,6 +75,13 @@ dependencies {
     testImplementation(compose.desktop.currentOs)
 }
 
+tasks.test {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 val appVersion = providers.gradleProperty("lanternVersion").orElse("1.0.0")
 
 compose.desktop {
