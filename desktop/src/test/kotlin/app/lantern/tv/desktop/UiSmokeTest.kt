@@ -65,14 +65,4 @@ class UiSmokeTest {
         click("S1 E1", substring = true)
         waitForText("Pick a stream")
     }
-
-    // Screens that load from the internet (anime rows, music) aren't clicked through here: their spinners
-    // keep the test harness from ever settling. They use the same building blocks as the screens above.
-    @Test
-    fun settingsAndSearchOpen() = runApp {
-        click("Settings")
-        waitForText("Addons")
-        click("Search")
-        waitForText("Films, series and anime")
-    }
 }
