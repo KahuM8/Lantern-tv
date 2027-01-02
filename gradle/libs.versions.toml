@@ -17,6 +17,11 @@ serialization = "1.9.0"
 junit = "4.13.2"
 # Check https://central.sonatype.com/namespace/org.libtorrent4j for the newest 2.1.x release.
 libtorrent4j = "2.1.0-35"
+# Windows desktop build (desktop/). The Android app doesn't use these.
+composeMultiplatform = "1.13.0"
+composeMaterial3 = "1.13.0"
+lifecycleMultiplatform = "2.11.0"
+vlcj = "4.12.1"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -53,6 +58,11 @@ libtorrent4j-android-arm = { group = "org.libtorrent4j", name = "libtorrent4j-an
 libtorrent4j-android-arm64 = { group = "org.libtorrent4j", name = "libtorrent4j-android-arm64", version.ref = "libtorrent4j" }
 libtorrent4j-android-x64 = { group = "org.libtorrent4j", name = "libtorrent4j-android-x86_64", version.ref = "libtorrent4j" }
 
+compose-material3-desktop = { group = "org.jetbrains.compose.material3", name = "material3", version.ref = "composeMaterial3" }
+lifecycle-viewmodel-compose-multiplatform = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleMultiplatform" }
+kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "coroutines" }
+vlcj = { group = "uk.co.caprica", name = "vlcj", version.ref = "vlcj" }
+
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
@@ -60,3 +70,5 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
