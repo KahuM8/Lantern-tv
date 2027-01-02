@@ -71,6 +71,8 @@ dependencies {
     implementation(libs.vlcj)
 
     testImplementation(libs.junit)
+    testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation(compose.desktop.currentOs)
 }
 
 val appVersion = providers.gradleProperty("lanternVersion").orElse("1.0.0")

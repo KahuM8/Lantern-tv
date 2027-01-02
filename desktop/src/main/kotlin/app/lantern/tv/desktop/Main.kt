@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -35,7 +36,11 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DefaultWindowExceptionHandlerFactory
+import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowExceptionHandler
+import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -65,16 +70,28 @@ fun main() {
     // or they'd open behind the video.
     System.setProperty("compose.layers.type", "WINDOW")
     // An installed app has no console, so write crashes somewhere they can be found.
-    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-        runCatching {
-            java.io.File(app.lantern.tv.data.db.AppDirs.data, "crash.log")
-                .appendText("${java.time.Instant.now()} [${thread.name}]\n${error.stackTraceToString()}\n")
-        }
-        error.printStackTrace()
-    }
+    Thread.setDefaultUncaughtExceptionHandler { thread, error -> logCrash(thread.name, error) }
     runApp()
 }
 
+private fun logCrash(where: String, error: Throwable) {
+    runCatching {
+        java.io.File(app.lantern.tv.data.db.AppDirs.data, "crash.log")
+            .appendText("${java.time.Instant.now()} [$where]\n${error.stackTraceToString()}\n")
+    }
+    error.printStackTrace()
+}
+
+/** Compose catches errors inside the window itself and only shows their message, so log the details first. */
+@OptIn(ExperimentalComposeUiApi::class)
+private val loggingExceptionHandler = WindowExceptionHandlerFactory { window ->
+    WindowExceptionHandler { error ->
+        logCrash("window", error)
+        DefaultWindowExceptionHandlerFactory.exceptionHandler(window).onException(error)
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
 private fun runApp() = application {
     val container = remember { AppContainer() }
     val windowState = rememberWindowState(size = DpSize(1360.dp, 860.dp))
@@ -85,23 +102,25 @@ private fun runApp() = application {
         }
     }
 
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "Lantern",
-        icon = icon,
-        state = windowState,
-        onPreviewKeyEvent = { keys.handler?.invoke(it) ?: false },
-    ) {
-        val window = remember {
-            WindowControls(
-                isFullscreen = { windowState.placement == WindowPlacement.Fullscreen },
-                setFullscreen = { full ->
-                    windowState.placement = if (full) WindowPlacement.Fullscreen else WindowPlacement.Floating
-                },
-            )
-        }
-        CompositionLocalProvider(LocalWindowControls provides window, LocalKeys provides keys) {
-            LanternApp(container)
+    CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides loggingExceptionHandler) {
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = "Lantern",
+            icon = icon,
+            state = windowState,
+            onPreviewKeyEvent = { keys.handler?.invoke(it) ?: false },
+        ) {
+            val window = remember {
+                WindowControls(
+                    isFullscreen = { windowState.placement == WindowPlacement.Fullscreen },
+                    setFullscreen = { full ->
+                        windowState.placement = if (full) WindowPlacement.Fullscreen else WindowPlacement.Floating
+                    },
+                )
+            }
+            CompositionLocalProvider(LocalWindowControls provides window, LocalKeys provides keys) {
+                LanternApp(container)
+            }
         }
     }
 }

@@ -2,6 +2,7 @@ package app.lantern.tv.desktop.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,8 +39,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.lantern.tv.data.CatalogHub
 import app.lantern.tv.data.addon.AddonOutcome
 import app.lantern.tv.desktop.AppContainer
@@ -90,19 +91,18 @@ fun DetailScreen(
         TextButton(onClick = onBack, modifier = Modifier.padding(16.dp)) {
             Text("‹  Back", color = Palette.Text, style = MaterialTheme.typography.titleMedium)
         }
-    }
-
-    picker?.let { p ->
-        StreamPicker(
-            state = p,
-            onDismiss = viewModel::closePicker,
-            onPick = { stream ->
-                val entry = watched.find { it.videoKey == p.target.videoKey }
-                val start = if (p.startOver) 0L else WatchRules.resumePosition(entry)
-                viewModel.closePicker()
-                onPlay(PlaybackRequest(p.target, stream, start))
-            },
-        )
+        picker?.let { p ->
+            StreamPicker(
+                state = p,
+                onDismiss = viewModel::closePicker,
+                onPick = { stream ->
+                    val entry = watched.find { it.videoKey == p.target.videoKey }
+                    val start = if (p.startOver) 0L else WatchRules.resumePosition(entry)
+                    viewModel.closePicker()
+                    onPlay(PlaybackRequest(p.target, stream, start))
+                },
+            )
+        }
     }
 }
 
@@ -271,16 +271,29 @@ private fun EpisodeRow(episode: Episode, entry: WatchEntry?, onClick: () -> Unit
     }
 }
 
+/**
+ * Drawn over the detail screen rather than in a separate dialog window, so its size always comes
+ * from the app window and the list inside it can never be measured without a height limit.
+ */
 @Composable
 private fun StreamPicker(state: PickerState, onDismiss: () -> Unit, onPick: (StreamSource) -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.65f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+            .padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
             Modifier
                 .widthIn(max = 820.dp)
-                .fillMaxWidth(0.9f)
-                .heightIn(max = 720.dp)
+                .fillMaxWidth()
+                .fillMaxHeight()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Palette.Surface)
+                // Clicks inside the panel shouldn't fall through and close it.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -302,7 +315,7 @@ private fun StreamPicker(state: PickerState, onDismiss: () -> Unit, onPick: (Str
             val sections = streams.groupBy { it.audio }.toSortedMap(compareBy { it.ordinal })
             val hidden = found.sumOf { it.unsupported }
 
-            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (!state.hasAddons && streams.isEmpty() && !state.searching) {
                     item {
                         Message(
